@@ -1,188 +1,229 @@
 #!/usr/bin/env python3
 """
 Lenovo LOQ Keyboard Breathing Effect - Windows Version
-Controls white backlight brightness via WMI (smooth pulsing effect)
+Uses win32com.client (pywin32) for proper WMI COM calls.
 
-Hardware: Lenovo LOQ (i5 12450HX) with single-color white backlit keyboard
+Hardware: Lenovo LOQ 15IAX9 (83GS0098IN / MP2PC9YK)
 OS: Windows
 
-Requires: pip install wmi pywin32
+Requires: pip install pywin32
 Run as Administrator.
-
-The breathing effect cycles: Off -> Dim -> Medium -> Bright -> Medium -> Dim -> Off
-Smooth sinusoidal interpolation between brightness levels.
 """
 
-import wmi
+import win32com.client
+import pythoncom
 import time
 import math
 import sys
-from typing import Optional
-
-# ── WMI Connection ────────────────────────────────────────────────────────────
-# Lenovo exposes keyboard backlight control via WMI in namespace: root\wmi
-# Common class: LENOVO_KSLCKeyboardBacklightTable (or similar on your model)
-# Methods vary by BIOS version. The approach below tries known patterns.
 
 WMI_NAMESPACE = r"root\wmi"
-
-# ── Brightness Levels (0-100) ─────────────────────────────────────────────────
-# LOQ white backlight typically supports 3-4 brightness states
-LEVELS = [0, 25, 50, 75, 100]  # Off, Dim, Medium, Bright, Max
+CLASS_NAME = "LENOVO_LIGHTING_METHOD"
 
 
-def find_keyboard_backlight_class(wmi_conn) -> Optional[str]:
-    """Scan for the correct WMI class that controls keyboard backlight."""
-    classes_to_try = [
-        "LENOVO_KSLCKeyboardBacklightTable",  # LOQ / consumer lines
-        "LENOVOKeyboardBacklightTable",        # older Legion models
-        "KeyboardBacklightAccessBehavior",     # alternative naming
-        "WMIKeyboardBacklight",               # fallback pattern
-    ]
-
-    for class_name in classes_to_try:
-        try:
-            instances = wmi_conn.ExecQuery(f"SELECT * FROM {class_name}")
-            if instances:
-                print(f"  ✓ Found WMI class: {class_name}")
-                return class_name
-        except Exception:
-            continue
-
-    return None
-
-
-def get_backlight_method(wmi_conn, class_name: str) -> Optional[str]:
-    """Find the method name used to set brightness (varies by hardware)."""
-    # Lenovo WMI typically uses one of these method names:
-    methods_to_try = [
-        "SetKeyboardBacklightBrightness",
-        "SetKeyboardBrightness",
-        "KeyboardBacklightSet",
-        "SetBacklight",
-        "WriteKeyboardBacklight",
-    ]
-
-    for method in methods_to_try:
-        try:
-            # Quick test call — passing 0 as a probe
-            wmi_conn.ExecMethod(class_name, method, 0)
-            return method
-        except Exception:
-            continue
-
-    return None
-
-
-def set_brightness_via_wmi(wmi_conn, class_name: str, method: str, level: int):
-    """Send a single brightness value to the keyboard backlight via WMI."""
-    try:
-        # WMI methods typically accept brightness as an input parameter
-        # The exact signature varies — common patterns:
-        #   SetKeyboardBacklightBrightness(Brightness=level)
-        #   Or: ExecMethod with "Level" as argument index
-
-        brightness = max(0, min(100, int(level)))  # clamp to 0-100
-
-        # Try calling via ExecMethod (most Lenovo WMI classes use this)
-        wmi_conn.ExecMethod(class_name, method, brightness)
-
-        # ── Alternative: call via instance ──────────────────────────────
-        # instances = wmi_conn.ExecQuery(f"SELECT * FROM {class_name}")
-        # if instances:
-        #     inst = instances[0]
-        #     getattr(inst, method)(brightness)
-
-    except Exception as e:
-        print(f"  ⚠ WMI call failed (level={level}): {e}")
-
-
-def smooth_step(start: float, end: float, progress: float) -> float:
-    """Smooth Hermite interpolation for silky transitions."""
-    t = max(0.0, min(1.0, progress))
-    # Smooth-step (ease-in-out)
-    return start + (end - start) * (t * t * (3 - 2 * t))
-
-
-def breathing_cycle(wmi_conn, class_name: str, method: str,
-                    cycle_duration: float = 4.0,
-                    steps: int = 50):
-    """
-    One full breathing cycle: dim -> bright -> dim.
-    Uses smooth sinusoidal interpolation for natural "breath" feel.
-    """
-    for i in range(steps + 1):
-        progress = i / steps
-        # Half cycle: 0 -> 100 with smooth easing
-        brightness = smooth_step(0, 100, math.sin(progress * math.pi / 2))
-        set_brightness_via_wmi(wmi_conn, class_name, method, brightness)
-        time.sleep(cycle_duration / steps)
-
-    # Smooth return to minimum
-    for i in range(steps + 1):
-        progress = i / steps
-        brightness = smooth_step(100, 0, progress)
-        set_brightness_via_wmi(wmi_conn, class_name, method, brightness)
-        time.sleep(cycle_duration / steps)
-
-
-def main():
-    print("=" * 55)
-    print("  Lenovo LOQ Keyboard Breathing Effect — Windows")
-    print("=" * 55)
-    print()
-
-    # Check for admin rights
+def check_admin():
     try:
         import ctypes
-        is_admin = ctypes.windll.shell32.IsUserAnAdmin() != 0
-        if not is_admin:
-            print("❌ Administrator privileges required!")
-            print("   Right-click → 'Run as administrator'")
-            sys.exit(1)
+        return ctypes.windll.shell32.IsUserAnAdmin() != 0
     except Exception:
-        pass  # Not on Windows, continue anyway
+        return False
 
-    print(f"Connecting to WMI namespace: {WMI_NAMESPACE}")
+
+def get_wmi_service():
+    """Get a proper WMI service object via COM."""
+    pythoncom.CoInitialize()
+    locator = win32com.client.Dispatch("WbemScripting.SWbemLocator")
+    # Connect to the local machine
+    service = locator.ConnectServer(".", WMI_NAMESPACE)
+    service.Security_.ImpersonationLevel = 3  # Impersonate
+    return service
+
+
+def get_wmi_object(service, class_name):
+    """Get a WMI class object (not instance) for calling methods."""
+    return service.Get(class_name)
+
+
+def test_method(service, class_name, method_name, brightness=0):
+    """
+    Test calling a method on LENOVO_LIGHTING_METHOD.
+    brightness: 0-100 integer value for backlight level.
+    Returns (success: bool, message: str)
+    """
     try:
-        wmi_conn = wmi.WMI(namespace=WMI_NAMESPACE)
+        obj = service.Get(class_name)
+        # ExecMethod_ (underscore) calls the raw COM method
+        # Arguments: method name, then positional args
+        result = obj.ExecMethod_(method_name, brightness)
+
+        # Result is an SWbemObject (the out params)
+        if result is not None:
+            # Check if there's a ReturnValue property
+            try:
+                rv = result.ReturnValue
+                return True, f"ok, ReturnValue={rv}"
+            except AttributeError:
+                return True, "ok"
+        return True, "called (no return value)"
+
+    except pythoncom.com_error as e:
+        # e.args is (hr, src, msg, help, help_ctx)
+        error_msg = str(e.args[2]) if len(e.args) > 2 else str(e)
+        error_hr = e.args[0] if e.args else 0
+
+        # Decode common WMI errors
+        if error_hr == 0x80041033:  # WBEM_E_NOT_IMPLEMENTED
+            return False, "not implemented"
+        elif error_hr == 0x8004102F:  # WBEM_E_ACCESS_DENIED
+            return False, "access denied"
+        elif error_hr == 0x80041001:  # WBEM_E_FAILED
+            return False, "failed"
+        elif error_hr == 0x80070005:  # Access denied (generic)
+            return False, "access denied (generic)"
+        else:
+            return False, f"COM error 0x{error_hr:08X}: {error_msg[:60]}"
+
     except Exception as e:
-        print(f"❌ Failed to connect to WMI: {e}")
-        sys.exit(1)
+        return False, str(e)[:60]
 
-    print("Scanning for keyboard backlight WMI class...")
-    class_name = find_keyboard_backlight_class(wmi_conn)
-    if not class_name:
-        print("❌ Could not find keyboard backlight WMI class!")
-        print()
-        print("  Try running this to discover available classes:")
-        print("    Get-WmiObject -Namespace root\\wmi -Class *Keyboard*")
-        print("    Get-WmiObject -Namespace root\\wmi -Class *Backlight*")
-        sys.exit(1)
 
-    print("Probing for brightness control method...")
-    method = get_backlight_method(wmi_conn, class_name)
-    if not method:
-        print(f"⚠ Found class '{class_name}' but no known brightness method.")
-        print("  Please report this with output of:")
-        print("    Get-WmiObject -Namespace root\\wmi -ClassName " + class_name)
-        sys.exit(1)
+def find_working_method(service, class_name):
+    """Try all known method names, return the first that works."""
+    # All known Lenovo keyboard backlight method names
+    methods = [
+        # Real method names found via WMI scan
+        "Set_Lighting_Current_Status",
+        "Get_Lighting_Current_Status",
+        # Common Lenovo WMI patterns
+        "SetLighting",
+        "SetKeyboardBacklight",
+        "SetKeyboardBacklightBrightness",
+        "SetBacklightLevel",
+        "SetKbdBacklight",
+        "SetLight",
+        "WriteKeyboardBacklight",
+        "KbdBacklightSet",
+        "SetKBDBacklight",
+        "SetKBDBacklightBrightness",
+        "SetKBDBacklightLevel",
+        "SetKeyboardBacklightLevel",
+        "KeyboardBacklightSet",
+        "SetKeyboardBacklightState",
+        "SetState",
+        "Set",
+    ]
 
-    print(f"  ✓ Using method: {method}")
-    print()
-    print("Starting breathing effect... Press Ctrl+C to stop.")
-    print(f"  Cycle duration: 4s up + 4s down")
-    print(f"  Interpolation: smooth Hermite (silky)")
-    print()
+    print(f"\n  Testing methods on {class_name}...")
+
+    for method in methods:
+        success, msg = test_method(service, class_name, method, 0)
+        if success:
+            print(f"  [OK] {method}() - {msg}")
+            return method
+        elif "not implemented" in msg.lower():
+            print(f"  [--] {method}() - not implemented")
+        elif "access denied" in msg.lower():
+            print(f"  [!!] {method}() - access denied")
+        else:
+            print(f"  [--] {method}() - {msg}")
+
+    return None
+
+
+def set_brightness(service, class_name, method, level):
+    """Set keyboard backlight brightness (0-100)."""
+    clamped = max(0, min(100, int(level)))
+    try:
+        obj = service.Get(class_name)
+        result = obj.ExecMethod_(method, clamped)
+        # Some methods return a status code
+        try:
+            return result.ReturnValue if hasattr(result, 'ReturnValue') else 0
+        except Exception:
+            return 0
+    except Exception as e:
+        raise RuntimeError(f"Failed to set brightness {clamped}: {e}")
+
+
+def breathing_loop(service, class_name, method):
+    """Smooth sinusoidal breathing."""
+    steps = 80
+
+    print(f"\n  Starting breathing effect!")
+    print(f"  Method: {class_name}::{method}()")
+    print(f"  Cycle: 3.5s inhale + 3.5s exhale")
+    print(f"  Press Ctrl+C to stop.\n")
 
     try:
         while True:
-            breathing_cycle(wmi_conn, class_name, method,
-                          cycle_duration=4.0, steps=60)
+            # Inhale: 0 -> 100
+            for i in range(steps + 1):
+                brightness = 100 * math.sin((i / steps) * math.pi / 2)
+                set_brightness(service, class_name, method, brightness)
+                time.sleep(3.5 / steps)
+
+            time.sleep(0.1)
+
+            # Exhale: 100 -> 0
+            for i in range(steps + 1):
+                brightness = 100 * math.cos((i / steps) * math.pi / 2)
+                set_brightness(service, class_name, method, brightness)
+                time.sleep(3.5 / steps)
+
+            time.sleep(0.15)
+
     except KeyboardInterrupt:
-        print("\nRestoring default brightness...")
-        set_brightness_via_wmi(wmi_conn, class_name, method, 50)
-        print("Done. Goodbye!")
+        print("\n\n  Restoring minimum brightness...")
+        try:
+            set_brightness(service, class_name, method, 0)
+        except Exception:
+            pass
+        print("  Done.")
+
+
+def main():
+    print("=" * 60)
+    print("  Lenovo LOQ Keyboard Breathing Effect - Windows")
+    print("=" * 60)
+    print()
+
+    if not check_admin():
+        print("[X] Administrator privileges required!")
+        sys.exit(1)
+
+    print(f"[*] Connecting to WMI: {WMI_NAMESPACE}")
+    try:
+        service = get_wmi_service()
+        print("  [OK] Connected")
+    except Exception as e:
+        print(f"[X] Failed to connect: {e}")
+        sys.exit(1)
+
+    # Verify the class exists
+    print(f"\n[*] Checking class: {CLASS_NAME}")
+    try:
+        obj = service.Get(CLASS_NAME)
+        print(f"  [OK] Class exists")
+        # Try to list methods
+        try:
+            methods = obj.Methods_
+            print(f"  Methods available: {[m.Name for m in methods]}")
+        except Exception:
+            pass
+    except Exception as e:
+        print(f"  [--] Class check: {e}")
+
+    # Find working method
+    method = find_working_method(service, CLASS_NAME)
+
+    if not method:
+        print("\n[X] No working backlight method found.")
+        print("    All methods returned 'not implemented' or errors.")
+        print()
+        print("    On Arch Linux, the sysfs approach works reliably.")
+        sys.exit(1)
+
+    print(f"\n[OK] Using: {method}()")
+    breathing_loop(service, CLASS_NAME, method)
 
 
 if __name__ == "__main__":

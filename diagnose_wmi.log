@@ -1,0 +1,81 @@
+Win32 exception occurred releasing IUnknown at 0x000001721992DDD0
+Win32 exception occurred releasing IUnknown at 0x0000017219A71370
+Win32 exception occurred releasing IUnknown at 0x0000017219579BE0
+Win32 exception occurred releasing IUnknown at 0x00000172195ACF60
+Win32 exception occurred releasing IUnknown at 0x0000017219A732F0
+Win32 exception occurred releasing IUnknown at 0x00000172195AB580
+============================================================
+  LENOVO_LIGHTING_METHOD - Method Signature Discovery
+============================================================
+
+Methods: ['Get_Lighting_Current_Status', 'Set_Lighting_Current_Status']
+
+--- Get_Lighting_Current_Status ---
+  Origin: LENOVO_LIGHTING_METHOD
+
+--- Set_Lighting_Current_Status ---
+  Origin: LENOVO_LIGHTING_METHOD
+
+============================================================
+  Testing Set_Lighting_Current_Status with various args
+============================================================
+
+  Test: no args
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: int 0
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: int 50
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: dict {"Level": 0}
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: dict {"Brightness": 0}
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: dict {"State": 0}
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: dict {"level": 0}
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: dict {"value": 0}
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: tuple (0,)
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: kwargs level=0
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+  Test: int64 0
+    COM Error 0x-7FFDFFF7: (0, 'SWbemObjectEx', 'Invalid method Parameter(s) ', None, 0, -2147217361)
+
+============================================================
+  Testing via service.ExecMethod
+============================================================
+
+  Test: i=0
+    Error: TypeError: ExecMethod() got an unexpected keyword argument 'i'
+
+  Test: Level=0
+    Error: TypeError: ExecMethod() got an unexpected keyword argument 'Level'
+
+  Test: level=0
+    Error: TypeError: ExecMethod() got an unexpected keyword argument 'level'
+
+  Test: Brightness=0
+    Error: TypeError: ExecMethod() got an unexpected keyword argument 'Brightness'
+
+  Test: State=0
+    Error: TypeError: ExecMethod() got an unexpected keyword argument 'State'
+
+  Test: value=0
+    Error: TypeError: ExecMethod() got an unexpected keyword argument 'value'
+
+  Test: level
+    Error: TypeError: The Python instance can not be converted to a COM object
+
+Done.

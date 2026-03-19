@@ -1,0 +1,35 @@
+============================================================
+  Lenovo LOQ Keyboard Breathing Effect - Windows
+============================================================
+
+[*] Connecting to WMI: root\wmi
+  [OK] Connected
+
+[*] Checking class: LENOVO_LIGHTING_METHOD
+  [OK] Class exists
+  Methods available: ['Get_Lighting_Current_Status', 'Set_Lighting_Current_Status']
+
+  Testing methods on LENOVO_LIGHTING_METHOD...
+  [--] Set_Lighting_Current_Status() - The Python instance can not be converted to a COM object
+  [--] Get_Lighting_Current_Status() - The Python instance can not be converted to a COM object
+  [--] SetLighting() - The Python instance can not be converted to a COM object
+  [--] SetKeyboardBacklight() - The Python instance can not be converted to a COM object
+  [--] SetKeyboardBacklightBrightness() - The Python instance can not be converted to a COM object
+  [--] SetBacklightLevel() - The Python instance can not be converted to a COM object
+  [--] SetKbdBacklight() - The Python instance can not be converted to a COM object
+  [--] SetLight() - The Python instance can not be converted to a COM object
+  [--] WriteKeyboardBacklight() - The Python instance can not be converted to a COM object
+  [--] KbdBacklightSet() - The Python instance can not be converted to a COM object
+  [--] SetKBDBacklight() - The Python instance can not be converted to a COM object
+  [--] SetKBDBacklightBrightness() - The Python instance can not be converted to a COM object
+  [--] SetKBDBacklightLevel() - The Python instance can not be converted to a COM object
+  [--] SetKeyboardBacklightLevel() - The Python instance can not be converted to a COM object
+  [--] KeyboardBacklightSet() - The Python instance can not be converted to a COM object
+  [--] SetKeyboardBacklightState() - The Python instance can not be converted to a COM object
+  [--] SetState() - The Python instance can not be converted to a COM object
+  [--] Set() - The Python instance can not be converted to a COM object
+
+[X] No working backlight method found.
+    All methods returned 'not implemented' or errors.
+
+    On Arch Linux, the sysfs approach works reliably.
