@@ -1,0 +1,74 @@
+# ─── Build Output ─────────────────────────────────────────────────────────────
+# PyInstaller compiled output — distribute via GitHub Releases, not git
+dist/
+build/
+
+# ─── Python Cache ─────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+
+# ─── Virtual Environments ─────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ─── OS Artifacts ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── Editor / IDE ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ─── Secrets / Env ────────────────────────────────────────────────────────────
+.env
+.env.local
+secrets.json
+
+# ─── Temp / Stop Files ────────────────────────────────────────────────────────
+# Runtime stop-file used by the subprocess IPC mechanism
+loq_kb_effects_stop.txt
+
+# ─── Old Diagnostic Scripts (superseded by main app) ─────────────────────────
+breathing_test.log
+corrected_wmi_test.bat
+diagnose_wmi.log
+diagnose_wmi.py
+discover_lenovo.ps1
+discover_linux.py
+discover_windows.py
+discover_windows_full.py
+discover_wmi.ps1
+find_vantage_exe.ps1
+fn_space_test.bat
+hardware_check.bat
+healing_light_test.bat
+healing_light_test.py
+hid_scan.bat
+keyboard_breathing.ps1
+keyboard_breathing_linux.py
+keyboard_breathing_windows.py
+launch_admin_capture.ps1
+launch_breathing_as_admin.ps1
+query_lenovo_methods.ps1
+query_lighting.ps1
+registry_backlight_search.ps1
+run_diagnose.ps1
+run_test_lighting.ps1
+targeted_registry.ps1
+test_backlight.bat
+test_kbd_exe.ps1
+test_lenovo_lighting.ps1
+vantage_check.ps1

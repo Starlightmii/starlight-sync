@@ -1,0 +1,9 @@
+hidapi
+keyboard
+soundcard
+numpy<2
+psutil
+pystray
+Pillow
+wmi
+pywin32

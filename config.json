@@ -1,0 +1,8 @@
+{
+  "default_mode": "pulse",
+  "startup_minimized": false,
+  "hotkey": "ctrl+shift+k",
+  "monitor_usb": true,
+  "monitor_reminder": false,
+  "monitor_notif": true
+}
